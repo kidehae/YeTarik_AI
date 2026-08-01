@@ -40,7 +40,7 @@ export class RagService implements OnModuleInit {
    */
   async retrieveRelevantChunks(
     query: string,
-    matchCount = 10,
+    matchCount = 6,
     matchThreshold = 0.15,
   ): Promise<SearchResult[]> {
     const supabase = this.supabaseService.getClient();
