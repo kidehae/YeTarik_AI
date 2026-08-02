@@ -94,8 +94,8 @@ export class IngestionService implements OnModuleInit {
     filename: string,
     sectionTitle: string,
     extractedPages: ExtractedPage[],
-    chunkCharSize: number = 2400,
-    chunkOverlap: number = 400,
+    chunkCharSize: number = 1200,
+    chunkOverlap: number = 200,
   ): ProcessedChunk[] {
     const chunks: ProcessedChunk[] = [];
     const step = chunkCharSize - chunkOverlap;
