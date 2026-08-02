@@ -39,10 +39,6 @@ export class SupabaseService {
         autoRefreshToken: false,
         detectSessionInUrl: false,
       },
-      global: {
-        // Explicitly bind global fetch to avoid Supabase auth-js connection wrapping issues
-        fetch: (input, init) => fetch(input, init),
-      },
     });
   }
 

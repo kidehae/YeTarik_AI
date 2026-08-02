@@ -84,7 +84,7 @@ export class AuthService {
 
   if (error) {
     console.error('--- SUPABASE ADMIN SIGNUP ERROR ---', error);
-    throw new BadRequestException(error.message);
+    throw new BadRequestException(error.message || error.status?.toString() || 'Signup failed');
   }
 
   return {
