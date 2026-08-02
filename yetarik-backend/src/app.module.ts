@@ -21,7 +21,8 @@ import { AppService } from './app.service';
 import { SupabaseModule } from './supabase/supabase.module';
 import { IngestionModule } from './ingestion/ingestion.module';
 import { RagModule } from './rag/rag.module';
-import {AuthModule} from './auth/auth.module';
+import { AuthModule } from './auth/auth.module';
+import { ChatsModule } from './chats/chats.module';
 
 @Module({
   imports: [
@@ -32,7 +33,8 @@ import {AuthModule} from './auth/auth.module';
     SupabaseModule,
     IngestionModule,
     RagModule,
-    AuthModule
+    AuthModule,
+    ChatsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
