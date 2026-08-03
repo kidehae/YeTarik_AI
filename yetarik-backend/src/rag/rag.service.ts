@@ -3,8 +3,10 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ConfigService } from '@nestjs/config';
 import { MessagesService, ChatMessage } from '../messages/messages.service';
+import { ChatsService } from '../chats/chats.service';
 import OpenAI from 'openai';
 import { pipeline, FeatureExtractionPipeline } from '@xenova/transformers';
+import { Observable } from 'rxjs';
 
 export interface SearchResult {
   id: string;
@@ -25,6 +27,7 @@ export class RagService implements OnModuleInit {
     private readonly supabaseService: SupabaseService,
     private readonly configService: ConfigService,
     private readonly messagesService: MessagesService,
+    private readonly chatsService: ChatsService,
   ) {
     this.groqClient = new OpenAI({
       apiKey: this.configService.get<string>('GROQ_API_KEY'),
@@ -182,5 +185,87 @@ ${contextText}`;
       answer: aiAnswer,
       sources,
     };
+  }
+
+  /**
+   * 4. Streaming Multi-Turn RAG with SSE (Step 6)
+   */
+  streamQuestionWithMemory(chatId: string, question: string): Observable<MessageEvent> {
+    return new Observable((subscriber) => {
+      (async () => {
+        try {
+          // A. Fetch history and context in parallel
+          const [history, contextChunks] = await Promise.all([
+            this.messagesService.getRecentMessages(chatId, 6),
+            this.retrieveRelevantChunks(question, 10, 0.15),
+          ]);
+
+          const sources = contextChunks.map((c) => ({
+            document: c.pdf_name,
+            page: c.page_number,
+            similarity: (c.similarity * 100).toFixed(1) + '%',
+          }));
+
+          const contextText = contextChunks.length > 0
+            ? contextChunks
+                .map((c, idx) =>
+                  `[Source ${idx + 1} | Document: ${c.pdf_name} | Page: ${c.page_number}]\n${c.chunk_text}`,
+                )
+                .join('\n\n---\n\n')
+            : 'No specific context snippets found in database.';
+
+          const systemPrompt = `You are an expert historian assistant specializing in Ethiopian and Horn of Africa history.
+Answer the user's question accurately using the provided context snippets below and conversation history.
+If the answer cannot be determined from the context, state that clearly.
+Always cite your source documents when stating facts (e.g., [Document Name, Pg. X]).
+
+Context:
+${contextText}`;
+
+          const formattedMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
+            { role: 'system', content: systemPrompt },
+            ...history.map((msg) => ({
+              role: msg.role as 'user' | 'assistant',
+              content: msg.content,
+            })),
+            { role: 'user', content: question },
+          ];
+
+          // B. Save user message before streaming
+          await this.messagesService.saveMessage(chatId, 'user', question);
+
+          // C. Stream from Groq
+          const stream = await this.groqClient.chat.completions.create({
+            model: 'llama-3.3-70b-versatile',
+            messages: formattedMessages,
+            temperature: 0.2,
+            stream: true,
+          });
+
+          let fullAnswer = '';
+
+          for await (const chunk of stream) {
+            const token = chunk.choices[0]?.delta?.content || '';
+            if (token) {
+              fullAnswer += token;
+              subscriber.next({ data: { type: 'token', content: token } } as MessageEvent);
+            }
+          }
+
+          // D. Save assistant response after stream completes
+          await this.messagesService.saveMessage(chatId, 'assistant', fullAnswer, sources);
+
+          // E. Send final sources event
+          subscriber.next({ data: { type: 'sources', sources } } as MessageEvent);
+
+          // F. Trigger auto-title in background (non-blocking)
+          this.chatsService?.generateAndSaveTitle(chatId, question).catch(() => {});
+
+          subscriber.complete();
+        } catch (err) {
+          subscriber.error(err);
+        }
+      })();
+    });
   }
 }
