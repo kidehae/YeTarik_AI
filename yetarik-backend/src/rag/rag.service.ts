@@ -1,6 +1,8 @@
+
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ConfigService } from '@nestjs/config';
+import { MessagesService, ChatMessage } from '../messages/messages.service';
 import OpenAI from 'openai';
 import { pipeline, FeatureExtractionPipeline } from '@xenova/transformers';
 
@@ -22,6 +24,7 @@ export class RagService implements OnModuleInit {
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly configService: ConfigService,
+    private readonly messagesService: MessagesService,
   ) {
     this.groqClient = new OpenAI({
       apiKey: this.configService.get<string>('GROQ_API_KEY'),
@@ -72,10 +75,9 @@ export class RagService implements OnModuleInit {
   }
 
   /**
-   * 2. RAG Completion: Retrieve context & pass to Groq LLM
+   * 2. Single-turn RAG Completion (Original method preserved)
    */
   async answerQuestion(question: string) {
-    // Top 10 matches with a lower threshold for high recall
     const contextChunks = await this.retrieveRelevantChunks(question, 10, 0.15);
 
     if (!contextChunks || contextChunks.length === 0) {
@@ -85,7 +87,6 @@ export class RagService implements OnModuleInit {
       };
     }
 
-    // Format context for prompt
     const contextText = contextChunks
       .map(
         (c, idx) =>
@@ -95,7 +96,7 @@ export class RagService implements OnModuleInit {
 
     const systemPrompt = `You are an expert historian assistant specializing in Ethiopian and Horn of Africa history.
 Answer the user's question accurately using ONLY the provided context snippets below. 
-If the answer cannot be determined from the context, clearly state that the information is not avaliable in my sources.
+If the answer cannot be determined from the context, clearly state that the information is not available in my sources.
 Always cite your source documents when stating facts (e.g., [Document Name, Pg. X]).
 
 Context:
@@ -117,6 +118,69 @@ ${contextText}`;
         page: c.page_number,
         similarity: (c.similarity * 100).toFixed(1) + '%',
       })),
+    };
+  }
+
+  /**
+   * 3. Multi-Turn RAG Completion with Conversation Memory (Step 5 Addition)
+   */
+  async answerQuestionWithMemory(chatId: string, question: string) {
+    // A. Fetch recent history (last 6 messages = 3 back-and-forth turns)
+    const history: ChatMessage[] = await this.messagesService.getRecentMessages(chatId, 6);
+
+    // B. Retrieve context chunks for current query
+    const contextChunks = await this.retrieveRelevantChunks(question, 10, 0.15);
+
+    const sources = contextChunks.map((c) => ({
+      document: c.pdf_name,
+      page: c.page_number,
+      similarity: (c.similarity * 100).toFixed(1) + '%',
+    }));
+
+    const contextText = contextChunks.length > 0
+      ? contextChunks
+          .map(
+            (c, idx) =>
+              `[Source ${idx + 1} | Document: ${c.pdf_name} | Page: ${c.page_number}]\n${c.chunk_text}`,
+          )
+          .join('\n\n---\n\n')
+      : 'No specific context snippets found in database.';
+
+    // C. Construct System Prompt with Context
+    const systemPrompt = `You are an expert historian assistant specializing in Ethiopian and Horn of Africa history.
+Answer the user's question accurately using the provided context snippets below and conversation history. 
+If the answer cannot be determined from the context, state that clearly while maintaining context from past exchanges.
+Always cite your source documents when stating facts (e.g., [Document Name, Pg. X]).
+
+Context:
+${contextText}`;
+
+    // D. Format message payload: System + Conversation Memory + Current User Question
+    const formattedMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
+      { role: 'system', content: systemPrompt },
+      ...history.map((msg) => ({
+        role: msg.role as 'user' | 'assistant',
+        content: msg.content,
+      })),
+      { role: 'user', content: question },
+    ];
+
+    // E. Request completion from Groq
+    const completion = await this.groqClient.chat.completions.create({
+      model: 'llama-3.3-70b-versatile',
+      messages: formattedMessages,
+      temperature: 0.2,
+    });
+
+    const aiAnswer = completion.choices[0]?.message?.content || 'No response generated.';
+
+    // F. Persist user prompt and assistant answer to messages table
+    await this.messagesService.saveMessage(chatId, 'user', question);
+    await this.messagesService.saveMessage(chatId, 'assistant', aiAnswer, sources);
+
+    return {
+      answer: aiAnswer,
+      sources,
     };
   }
 }

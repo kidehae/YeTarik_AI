@@ -1,12 +1,15 @@
+
+
 import { Module } from '@nestjs/common';
 import { RagService } from './rag.service';
 import { RagController } from './rag.controller';
-import { SupabaseModule } from '../supabase/supabase.module'; // Adjust path if needed
+import { SupabaseModule } from '../supabase/supabase.module';
+import { MessagesModule } from '../messages/messages.module';
+import { ChatsModule } from '../chats/chats.module';
 
 @Module({
-  imports: [SupabaseModule], // Make sure SupabaseService is accessible here
+  imports: [SupabaseModule, MessagesModule, ChatsModule],
   controllers: [RagController],
   providers: [RagService],
-  exports: [RagService],
 })
 export class RagModule {}
