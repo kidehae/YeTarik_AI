@@ -1,18 +1,6 @@
-// import { Controller, Post, Body } from '@nestjs/common';
-// import { RagService } from './rag.service';
-
-// @Controller('rag')
-// export class RagController {
-//   constructor(private readonly ragService: RagService) {}
-
-//   @Post('query')
-//   async query(@Body('question') question: string) {
-//     return await this.ragService.answerQuestion(question);
-//   }
-// }
-
-import { Controller, Post, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Post, Body, Param, UseGuards, Sse, Query } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { Observable } from 'rxjs';
 import { RagService } from './rag.service';
 import { ChatsService } from '../chats/chats.service';
 
@@ -24,17 +12,24 @@ export class RagController {
     private readonly chatsService: ChatsService,
   ) {}
 
+  // Non-streaming endpoint (preserved)
   @Post('chats/:chatId/ask')
   async askQuestion(
     @Param('chatId') chatId: string,
     @Body('question') question: string,
   ) {
-    // 1. Generate answer with multi-turn memory & persist messages
     const result = await this.ragService.answerQuestionWithMemory(chatId, question);
-
-    // 2. Trigger auto-title generation in the background (non-blocking)
     this.chatsService.generateAndSaveTitle(chatId, question);
-
     return result;
+  }
+
+  // SSE streaming endpoint
+  // GET /rag/chats/:chatId/stream?question=...
+  @Sse('chats/:chatId/stream')
+  streamQuestion(
+    @Param('chatId') chatId: string,
+    @Query('question') question: string,
+  ): Observable<MessageEvent> {
+    return this.ragService.streamQuestionWithMemory(chatId, question);
   }
 }
