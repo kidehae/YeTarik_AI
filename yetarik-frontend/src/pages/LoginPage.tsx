@@ -1,5 +1,5 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,41 +8,21 @@ import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/lib/auth";
 
-export const Route = createFileRoute("/signup")({
-  head: () => ({
-    meta: [
-      { title: "Create account — YeTarik AI" },
-      {
-        name: "description",
-        content: "Create a YeTarik AI account to research Ethiopian history with cited sources.",
-      },
-      { property: "og:title", content: "Create account — YeTarik AI" },
-      {
-        property: "og:description",
-        content: "Create an account to research Ethiopian history with cited sources.",
-      },
-    ],
-  }),
-  component: SignupPage,
-});
-
-function SignupPage() {
-  const { signup, user, booting } = useAuth();
+export default function LoginPage() {
+  const { login, user, booting } = useAuth();
   const navigate = useNavigate();
-  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<{ fullName?: string; email?: string; password?: string }>({});
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!booting && user) void navigate({ to: "/", replace: true });
+    if (!booting && user) navigate("/", { replace: true });
   }, [booting, user, navigate]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next: typeof errors = {};
-    if (fullName.trim().length < 2) next.fullName = "Enter your full name";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Enter a valid email address";
     if (password.length < 6) next.password = "Password must be at least 6 characters";
     setErrors(next);
@@ -50,16 +30,11 @@ function SignupPage() {
 
     setLoading(true);
     try {
-      const signedIn = await signup(fullName.trim(), email.trim(), password);
-      if (signedIn) {
-        toast.success("Account created");
-        void navigate({ to: "/", replace: true });
-      } else {
-        toast.success("Account created — please sign in");
-        void navigate({ to: "/login", replace: true });
-      }
+      await login(email.trim(), password);
+      toast.success("Welcome back");
+      navigate("/", { replace: true });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Sign up failed");
+      toast.error(err instanceof Error ? err.message : "Sign in failed");
     } finally {
       setLoading(false);
     }
@@ -74,22 +49,10 @@ function SignupPage() {
         <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-warm text-primary-foreground">
           <ScrollText className="h-5 w-5" />
         </span>
-        <h1 className="mt-6 text-3xl font-semibold">Create your account</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Start exploring Ethiopian history with sourced answers.
-        </p>
+        <h1 className="mt-6 text-3xl font-semibold">Welcome back</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Sign in to continue with YeTarik AI.</p>
 
         <form className="mt-8 space-y-4" onSubmit={submit} noValidate>
-          <div className="space-y-2">
-            <Label htmlFor="fullName">Full name</Label>
-            <Input
-              id="fullName"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Abebe Bekele"
-            />
-            {errors.fullName && <p className="text-xs text-destructive">{errors.fullName}</p>}
-          </div>
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
             <Input
@@ -108,19 +71,19 @@ function SignupPage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 6 characters"
+              placeholder="••••••••"
             />
             {errors.password && <p className="text-xs text-destructive">{errors.password}</p>}
           </div>
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Creating account…" : "Create account"}
+            {loading ? "Signing in…" : "Sign in"}
           </Button>
         </form>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          Already have an account?{" "}
-          <Link to="/login" className="font-medium text-foreground underline">
-            Sign in
+          New here?{" "}
+          <Link to="/signup" className="font-medium text-foreground underline">
+            Create an account
           </Link>
         </p>
       </div>
