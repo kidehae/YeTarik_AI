@@ -1,4 +1,4 @@
-export const BACKEND_URL = "https://yetarik-ai.onrender.com";
+export const BACKEND_URL = import.meta.env["VITE_BACKEND_URL"] as string;
 
 export const TOKEN_KEY = "yetarik_access_token";
 
