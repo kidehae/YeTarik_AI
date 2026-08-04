@@ -24,3 +24,4 @@ lerna-debug.log*
 .tmp
 
 ENDPOINTS.md
+\node_modules

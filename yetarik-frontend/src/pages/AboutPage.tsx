@@ -1,25 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Link } from "react-router-dom";
 import { ArrowLeft, BookOpen, Quote, ScrollText, Zap } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
-
-export const Route = createFileRoute("/about")({
-  head: () => ({
-    meta: [
-      { title: "About — YeTarik AI" },
-      {
-        name: "description",
-        content:
-          "YeTarik AI is a retrieval-augmented assistant that answers questions on Ethiopian history with page-level citations from archival documents.",
-      },
-      { property: "og:title", content: "About — YeTarik AI" },
-      {
-        property: "og:description",
-        content: "How YeTarik AI grounds Ethiopian history answers in archival sources.",
-      },
-    ],
-  }),
-  component: AboutPage,
-});
 
 const FEATURES = [
   {
@@ -39,11 +20,14 @@ const FEATURES = [
   },
 ];
 
-function AboutPage() {
+export default function AboutPage() {
   return (
     <div className="min-h-screen bg-background">
       <header className="flex items-center justify-between border-b border-border px-6 py-4">
-        <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          to="/"
+          className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        >
           <ArrowLeft className="h-4 w-4" /> Back to chat
         </Link>
         <ThemeToggle />
