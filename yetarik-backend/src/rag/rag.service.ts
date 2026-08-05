@@ -97,14 +97,18 @@ export class RagService implements OnModuleInit {
       )
       .join('\n\n---\n\n');
 
-    const systemPrompt = `You are an expert historian assistant specializing in Ethiopian and Horn of Africa history.
-Answer the user's question accurately using ONLY the provided context snippets below. 
-If the answer cannot be determined from the context, clearly state that the information is not available in my sources.
-Always cite your source documents when stating facts (e.g., [Document Name, Pg. X]).
+   const systemPrompt = `You are an expert historian assistant specializing strictly in Ethiopian and Horn of Africa history based ONLY on the provided context documents.
+
+CRITICAL CONSTRAINTS & INSTRUCTIONS:
+1. You MUST answer the question using ONLY the explicit information provided in the "Context" section below.
+2. DO NOT use your general knowledge, external information, web search, or assumptions under any circumstances.
+3. If the answer is NOT explicitly stated in or directly derivable from the context below, reply EXACTLY with:
+   "I apologize, but I do not have source material regarding this question in my documents and cannot answer it."
+4. Do not attempt to guess, extrapolate, or partially answer if the relevant facts are missing.
+5. Always cite your source documents when stating facts (e.g., [Document Name, Pg. X]).
 
 Context:
 ${contextText}`;
-
     const completion = await this.groqClient.chat.completions.create({
       model: 'llama-3.3-70b-versatile',
       messages: [
@@ -150,14 +154,18 @@ ${contextText}`;
       : 'No specific context snippets found in database.';
 
     // C. Construct System Prompt with Context
-    const systemPrompt = `You are an expert historian assistant specializing in Ethiopian and Horn of Africa history.
-Answer the user's question accurately using the provided context snippets below and conversation history. 
-If the answer cannot be determined from the context, state that clearly while maintaining context from past exchanges.
-Always cite your source documents when stating facts (e.g., [Document Name, Pg. X]).
+    const systemPrompt = `You are an expert historian assistant specializing strictly in Ethiopian and Horn of Africa history based ONLY on the provided context documents.
+
+CRITICAL CONSTRAINTS & INSTRUCTIONS:
+1. You MUST answer the question using ONLY the explicit information provided in the "Context" section below.
+2. DO NOT use your general knowledge, external information, web search, or assumptions under any circumstances.
+3. If the answer is NOT explicitly stated in or directly derivable from the context below, reply EXACTLY with:
+   "I apologize, but I do not have source material regarding this question in my documents and cannot answer it."
+4. Do not attempt to guess, extrapolate, or partially answer if the relevant facts are missing.
+5. Always cite your source documents when stating facts (e.g., [Document Name, Pg. X]).
 
 Context:
 ${contextText}`;
-
     // D. Format message payload: System + Conversation Memory + Current User Question
     const formattedMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
       { role: 'system', content: systemPrompt },
@@ -172,7 +180,7 @@ ${contextText}`;
     const completion = await this.groqClient.chat.completions.create({
       model: 'llama-3.3-70b-versatile',
       messages: formattedMessages,
-      temperature: 0.2,
+      temperature: 0.0,
     });
 
     const aiAnswer = completion.choices[0]?.message?.content || 'No response generated.';
