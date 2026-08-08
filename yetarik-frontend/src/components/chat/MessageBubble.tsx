@@ -1,8 +1,7 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Check, Copy, FileText, ScrollText } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Check, Copy, ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/lib/api";
@@ -60,44 +59,6 @@ export function MessageBubble({ message }: { message: ChatMessage }) {
             <span className="ml-0.5 inline-block h-4 w-2 animate-pulse rounded-sm bg-gold align-middle" />
           )}
         </div>
-
-        {message.sources && message.sources.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {message.sources.map((source, i) => (
-              <Popover key={`${source.document}-${i}`}>
-                <PopoverTrigger asChild>
-                  <button className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-gold hover:text-foreground">
-                    <FileText className="h-3 w-3" />
-                    Source {i + 1}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-72 text-sm" align="start">
-                  <p className="font-semibold break-words">{source.document}</p>
-                  <p className="mt-1 text-muted-foreground">Page {String(source.page)}</p>
-                  <div className="mt-3">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>Similarity match</span>
-                      <span className="font-semibold text-foreground">
-                        {(Number(source.similarity) * (Number(source.similarity) <= 1 ? 100 : 1)).toFixed(1)}%
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-gold"
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            Number(source.similarity) * (Number(source.similarity) <= 1 ? 100 : 1),
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
-            ))}
-          </div>
-        )}
 
         {!message.streaming && message.content && (
           <div className="mt-1 -ml-2">
